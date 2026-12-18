@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Javiel Hazkarel ❤ I Love You</title>
+<meta name="claude:search" content="Animasi hati (love heart) berwarna merah di latar hitam yang tersusun dari kata “I love you” dalam 22 bahasa. Nama Javiel Hazkarel tampil bersinar di tengah hati. Ketuk atau klik untuk mengulang animasi. Mirip tren Python turtle love heart.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  :root { color-scheme: dark; --bg:#000; --hint:#6b2a2a;
+    box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  html { height:100%; background:var(--bg); scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body { margin:0; height:100%; background:var(--bg); overflow:hidden; font-family: system-ui, sans-serif; }
+  main { position:relative; width:100%; height:100%; }
+  canvas { display:block; width:100%; height:100%; cursor:pointer; }
+  #hint { position:absolute; left:0; right:0; bottom:10px; text-align:center; font-size:12px; color:var(--hint); pointer-events:none; letter-spacing:.04em; }
+</style>
+</head>
+<body>
+<main>
+  <canvas id="c" aria-label="Hati dari kata I love you dalam 22 bahasa dengan nama Javiel Hazkarel di tengah"></canvas>
+  <div id="hint">ketuk untuk mengulang ❤</div>
+</main>
+<script>
+(function () {
+  const NAME = "Javiel Hazkarel";
+  const PHRASES = [
+    "I love you", "Aku cinta kamu", "Te amo", "Je t’aime", "Ich liebe dich", "Ti amo",
+    "Eu te amo", "愛してる", "사랑해", "我爱你", "Seni seviyorum", "Я тебя люблю",
+    "أحبك", "मैं तुमसे प्यार करता हूँ", "Jag älskar dig", "Ik hou van jou", "Kocham cię",
+    "Σ’ αγαπώ", "ฉันรักเธอ", "Anh yêu em", "Te iubesc", "Aku tresna marang kowe"
+  ]; // 22 bahasa
+  const COLORS = ["#ff2a2a", "#ff4040", "#e01818", "#ff5a4d", "#ff7a6b", "#ffd9d9"];
+  const FONT = '"Segoe UI","Noto Sans","Noto Sans CJK JP","Noto Sans Thai","Noto Sans Devanagari","Noto Sans Arabic",system-ui,sans-serif';
+
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+  let W = 0, H = 0, dpr = 1, items = [], heart = {cx:0, cy:0, s:1}, start = 0, nameFont = 28;
+
+  // pseudo-random supaya susunan tetap konsisten
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  const hx = t => 16 * Math.pow(Math.sin(t), 3);
+  const hy = t => 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+
+  function build() {
+    seed = 7; items = [];
+    const r = canvas.getBoundingClientRect();
+    W = r.width; H = r.height; dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const s = Math.min(W / 35, H / 31) * 0.95;
+    heart = { s, cx: W / 2, cy: H / 2 - 2.5 * s };
+
+    // mask bentuk hati supaya teks hanya jatuh di dalam hati
+    const mw = Math.ceil(W), mh = Math.ceil(H);
+    const mc = document.createElement("canvas"); mc.width = mw; mc.height = mh;
+    const mx = mc.getContext("2d");
+    mx.beginPath();
+    for (let i = 0; i <= 360; i++) {
+      const t = i / 360 * Math.PI * 2, x = heart.cx + hx(t) * s, y = heart.cy - hy(t) * s;
+      i ? mx.lineTo(x, y) : mx.moveTo(x, y);
+    }
+    mx.closePath(); mx.fill();
+    const md = mx.getImageData(0, 0, mw, mh).data;
+    const inside = (x, y) => x >= 0 && y >= 0 && x < mw && y < mh && md[((y | 0) * mw + (x | 0)) * 4 + 3] > 200;
+
+    // ukuran nama di tengah
+    let f = Math.min(W, H) * 0.075;
+    ctx.font = `800 ${f}px ${FONT}`;
+    const maxW = 32 * s * 0.55;
+    const tw0 = ctx.measureText(NAME).width;
+    if (tw0 > maxW) f *= maxW / tw0;
+    nameFont = f;
+    ctx.font = `800 ${f}px ${FONT}`;
+    const nw = ctx.measureText(NAME).width + f * 0.8, nh = f * 1.7;
+    const nameBox = { x: heart.cx - nw / 2, y: H / 2 - 0.5 * s - nh / 2, w: nw, h: nh };
+
+    const base = Math.max(9, Math.min(20, s * 0.95));
+    const placed = [nameBox];
+    const hit = b => {
+      for (let i = 0; i < placed.length; i++) {
+        const p = placed[i];
+        if (b.x < p.x + p.w + 1.5 && b.x + b.w + 1.5 > p.x && b.y < p.y + p.h && b.y + b.h > p.y) return true;
+      }
+      return false;
+    };
+    const bx0 = heart.cx - 16 * s, bx1 = heart.cx + 16 * s, by0 = heart.cy - 12.5 * s, by1 = heart.cy + 17.5 * s;
+    const passes = [[1.35, 3500], [1.1, 5000], [0.9, 6500], [0.74, 8000], [0.62, 9000], [0.52, 10000], [0.44, 10000], [0.38, 10000]];
+    let n = 0;
+    for (const [m, tries] of passes) {
+      for (let k = 0; k < tries; k++) {
+        const size = Math.max(6, Math.round(base * m * (0.9 + rnd() * 0.2)));
+        const text = PHRASES[n % PHRASES.length];
+        ctx.font = `bold ${size}px ${FONT}`;
+        const w = ctx.measureText(text).width, h = size * 1.0;
+        const x = bx0 + rnd() * (bx1 - bx0), y = by0 + rnd() * (by1 - by0);
+        const box = { x: x - w / 2, y: y - h / 2, w, h };
+        if (!(inside(box.x, box.y) && inside(box.x + w, box.y) && inside(box.x, box.y + h) && inside(box.x + w, box.y + h) &&
+              inside(x, box.y) && inside(x, box.y + h))) continue;
+        if (hit(box)) continue;
+        placed.push(box);
+        items.push({ text, size, x, y, color: COLORS[Math.floor(rnd() * COLORS.length)], ph: rnd() * 6.28, order: -y + rnd() * 3 * s });
+        n++;
+      }
+    }
+    // muncul dari bawah (ujung hati) naik ke atas
+    items.sort((a, b) => a.order - b.order);
+  }
+
+  function frame(now) {
+    if (!start) start = now;
+    const el = (now - start) / 1000;
+    const DUR = 6.5;
+    const prog = Math.min(1, el / DUR);
+    const shown = Math.floor(prog * items.length);
+    const beat = prog < 1 ? 1 : 1 + 0.022 * Math.pow(Math.sin(el * 2.6), 6) * 2;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(heart.cx, H / 2);
+    ctx.scale(beat, beat);
+    ctx.translate(-heart.cx, -H / 2);
+
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (let i = 0; i < shown; i++) {
+      const it = items[i];
+      const age = Math.min(1, (prog * items.length - i) / 12);
+      const tw = prog >= 1 ? 0.78 + 0.22 * Math.sin(el * 2 + it.ph) : 1;
+      ctx.globalAlpha = Math.max(0, age) * tw;
+      ctx.font = `bold ${it.size}px ${FONT}`;
+      ctx.fillStyle = it.color;
+      ctx.fillText(it.text, it.x, it.y);
+    }
+
+    // nama di tengah
+    const na = Math.min(1, Math.max(0, (el - 1.2) / 1.6));
+    ctx.globalAlpha = na;
+    ctx.font = `800 ${nameFont}px ${FONT}`;
+    const g = ctx.createLinearGradient(heart.cx - nameFont * 4, 0, heart.cx + nameFont * 4, 0);
+    g.addColorStop(0, "#fff"); g.addColorStop(0.5, "#ffb3b3"); g.addColorStop(1, "#fff");
+    ctx.shadowColor = "#ff1f1f"; ctx.shadowBlur = nameFont * (0.6 + 0.4 * Math.sin(el * 2.6) ** 2);
+    ctx.fillStyle = g;
+    ctx.fillText(NAME, heart.cx, H / 2 - 0.5 * heart.s);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+
+  function restart() { start = 0; document.getElementById("hint").style.opacity = 0; }
+  canvas.addEventListener("click", restart);
+  window.addEventListener("resize", build);
+  build();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
