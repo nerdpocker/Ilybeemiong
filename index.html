@@ -56,8 +56,10 @@
     const r = canvas.getBoundingClientRect();
     W = r.width; H = r.height; dpr = Math.min(window.devicePixelRatio || 1, 3);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    k = Math.min(W / VW, H / VH);
-    ox = (W - VW * k) / 2; oy = (H - VH * k) / 2;
+    const reserve = 125;                       // ruang bawah untuk hint + badge Netlify
+    const availH = Math.max(100, H - reserve);
+    k = Math.min(W / VW, availH / VH);
+    ox = (W - VW * k) / 2; oy = (availH - VH * k) / 2;
   }
 
   function build() {
@@ -82,32 +84,46 @@
     if (tw0 > maxW) f *= maxW / tw0;
     nameFont = f;
 
-    const base = 22;
-    const lh = base * 1.2;
-    const bx0 = heart.cx - 16 * s, bx1 = heart.cx + 16 * s;
-    const by0 = heart.cy - 12.5 * s, by1 = heart.cy + 17.5 * s;
-    const fits = b => inside(b.x, b.y) && inside(b.x + b.w, b.y) && inside(b.x, b.y + b.h) && inside(b.x + b.w, b.y + b.h) &&
-                      inside(b.x + b.w / 2, b.y) && inside(b.x + b.w / 2, b.y + b.h);
+    const base = 18;
+    const lh = base * 1.18;
+    const by0 = heart.cy - 12.6 * s, by1 = heart.cy + 17.6 * s;
+    const hh = lh * 0.5;
+    const inRow = (x, y) => inside(x, y - hh) && inside(x, y) && inside(x, y + hh);
 
     let n = 0;
     for (let y = by0 + lh / 2; y < by1; y += lh) {
-      let x = bx0;
-      while (x < bx1) {
-        const size0 = Math.round(base * (0.7 + rnd() * 0.5));
-        let placed = false;
-        for (let a = 0; a < 6 && !placed; a++) {
-          const text = PHRASES[(n + a) % PHRASES.length];
-          const size = Math.max(9, Math.round(size0 * (1 - a * 0.12)));
-          ctx.font = `bold ${size}px ${FONT}`;
-          const w = ctx.measureText(text).width, h = size;
-          if (fits({ x, y: y - h / 2, w, h })) {
-            items.push({ text, size, x: x + w / 2, y, order: -y + rnd() * 3 * s });
-            x += w + size * 0.45;
-            n += a + 1;
-            placed = true;
+      // cari potongan-potongan bagian dalam hati di baris ini
+      const segs = []; let sa = null;
+      for (let x = 0; x <= VW; x += 1) {
+        const ok = x < VW && inRow(x, y);
+        if (ok && sa === null) sa = x;
+        if (!ok && sa !== null) { if (x - sa > 26) segs.push([sa + 1, x - 1]); sa = null; }
+      }
+      for (const [xa, xb] of segs) {
+        const segW = xb - xa, row = []; let used = 0;
+        while (true) {
+          const size0 = Math.round(base * (0.78 + rnd() * 0.37));
+          let placed = false;
+          for (let a = 0; a < 8 && !placed; a++) {
+            const text = PHRASES[(n + a) % PHRASES.length];
+            const size = Math.max(10, Math.round(size0 * (1 - a * 0.07)));
+            ctx.font = `bold ${size}px ${FONT}`;
+            const w = ctx.measureText(text).width;
+            const need = w + (row.length ? size * 0.4 : 0);
+            if (used + need <= segW) { row.push({ text, size, w }); used += need; n += a + 1; placed = true; }
           }
+          if (!placed) break;
         }
-        if (!placed) x += 2;
+        if (!row.length) continue;
+        const sumW = row.reduce((t, r) => t + r.w, 0);
+        let gap = row.length > 1 ? (segW - sumW) / (row.length - 1) : 0;
+        gap = Math.min(gap, base * 1.1);
+        const total = sumW + gap * (row.length - 1);
+        let x = xa + (segW - total) / 2;
+        for (const r of row) {
+          items.push({ text: r.text, size: r.size, x: x + r.w / 2, y, order: -y + rnd() * 3 * s });
+          x += r.w + gap;
+        }
       }
     }
     items.sort((a, b) => a.order - b.order); // muncul dari ujung bawah naik ke atas
