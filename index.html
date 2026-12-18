@@ -6,13 +6,14 @@
 <meta name="claude:search" content="Animasi hati (love heart) berwarna merah di latar hitam yang tersusun dari kata “I love you” dalam 22 bahasa. Nama Javiel Hazkarel tampil bersinar di tengah hati. Ketuk atau klik untuk mengulang animasi. Mirip tren Python turtle love heart.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-  :root { color-scheme: dark; --bg:#000; --hint:#6b2a2a;
+  :root { color-scheme: dark; --bg:#000; --hint:#8a3a3a;
     box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
   html { height:100%; background:var(--bg); scroll-padding-top: env(safe-area-inset-top, 0px); }
   body { margin:0; height:100%; background:var(--bg); overflow:hidden; font-family: system-ui, sans-serif; }
   main { position:relative; width:100%; height:100%; }
   canvas { display:block; width:100%; height:100%; cursor:pointer; }
-  #hint { position:absolute; left:0; right:0; bottom:10px; text-align:center; font-size:12px; color:var(--hint); pointer-events:none; letter-spacing:.04em; }
+  /* dinaikkan supaya tidak tertutup badge "Powered by Netlify" di pojok bawah */
+  #hint { position:absolute; left:0; right:0; bottom:96px; text-align:center; font-size:13px; color:var(--hint); pointer-events:none; letter-spacing:.04em; }
 </style>
 </head>
 <body>
@@ -86,25 +87,43 @@
       }
       return false;
     };
+    let n = 0;
+    // coba tempatkan satu frasa berukuran (base * m) berpusat di (x, y)
+    const EDGE_COLORS = ["#ff4a4a", "#ff6b5e", "#ff8a7a", "#ffb3a8", "#ffffff"];
+    const tryPlace = (m, x, y, edge) => {
+      const size = Math.max(edge ? 8 : 5, Math.round(base * m * (0.9 + rnd() * 0.2)));
+      const text = PHRASES[n % PHRASES.length];
+      ctx.font = `bold ${size}px ${FONT}`;
+      const w = ctx.measureText(text).width, h = size * 1.0;
+      const box = { x: x - w / 2, y: y - h / 2, w, h };
+      if (!(inside(box.x, box.y) && inside(box.x + w, box.y) && inside(box.x, box.y + h) && inside(box.x + w, box.y + h) &&
+            inside(x, box.y) && inside(x, box.y + h))) return;
+      if (hit(box)) return;
+      placed.push(box);
+      const pal = edge ? EDGE_COLORS : COLORS;
+      items.push({ text, size, x, y, edge: !!edge, color: pal[Math.floor(rnd() * pal.length)], ph: rnd() * 6.28, order: -y + rnd() * 3 * s });
+      n++;
+    };
+
     const bx0 = heart.cx - 16 * s, bx1 = heart.cx + 16 * s, by0 = heart.cy - 12.5 * s, by1 = heart.cy + 17.5 * s;
     const passes = [[1.35, 3500], [1.1, 5000], [0.9, 6500], [0.74, 8000], [0.62, 9000], [0.52, 10000], [0.44, 10000], [0.38, 10000]];
-    let n = 0;
     for (const [m, tries] of passes) {
       for (let k = 0; k < tries; k++) {
-        const size = Math.max(6, Math.round(base * m * (0.9 + rnd() * 0.2)));
-        const text = PHRASES[n % PHRASES.length];
-        ctx.font = `bold ${size}px ${FONT}`;
-        const w = ctx.measureText(text).width, h = size * 1.0;
-        const x = bx0 + rnd() * (bx1 - bx0), y = by0 + rnd() * (by1 - by0);
-        const box = { x: x - w / 2, y: y - h / 2, w, h };
-        if (!(inside(box.x, box.y) && inside(box.x + w, box.y) && inside(box.x, box.y + h) && inside(box.x + w, box.y + h) &&
-              inside(x, box.y) && inside(x, box.y + h))) continue;
-        if (hit(box)) continue;
-        placed.push(box);
-        items.push({ text, size, x, y, color: COLORS[Math.floor(rnd() * COLORS.length)], ph: rnd() * 6.28, order: -y + rnd() * 3 * s });
-        n++;
+        tryPlace(m, bx0 + rnd() * (bx1 - bx0), by0 + rnd() * (by1 - by0));
       }
     }
+
+    // pass tambahan: isi tepi hati (terutama dua lengkung atas) dengan tulisan kecil
+    // supaya bentuk hati terlihat utuh. Titik dicoba di sepanjang kontur, sedikit ke dalam.
+    const edgePasses = [[0.6, 7000], [0.5, 9000], [0.42, 10000], [0.36, 10000], [0.3, 10000]];
+    for (const [m, tries] of edgePasses) {
+      for (let k = 0; k < tries; k++) {
+        const t = rnd() * Math.PI * 2;
+        const inward = 1 - rnd() * 0.1;
+        tryPlace(m, heart.cx + hx(t) * s * inward, heart.cy - hy(t) * s * inward, true);
+      }
+    }
+
     // muncul dari bawah (ujung hati) naik ke atas
     items.sort((a, b) => a.order - b.order);
   }
@@ -128,7 +147,7 @@
     for (let i = 0; i < shown; i++) {
       const it = items[i];
       const age = Math.min(1, (prog * items.length - i) / 12);
-      const tw = prog >= 1 ? 0.78 + 0.22 * Math.sin(el * 2 + it.ph) : 1;
+      const tw = it.edge ? 1 : (prog >= 1 ? 0.85 + 0.15 * Math.sin(el * 2 + it.ph) : 1);
       ctx.globalAlpha = Math.max(0, age) * tw;
       ctx.font = `bold ${it.size}px ${FONT}`;
       ctx.fillStyle = it.color;
